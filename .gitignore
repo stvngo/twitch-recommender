@@ -4,6 +4,7 @@ class-slides/
 papers/
 instructions.pdf
 example_slides.md
+presenterm-main/
 
 # environment / caches
 .venv/

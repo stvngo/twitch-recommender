@@ -28,7 +28,8 @@ Shared modules: `common.py` (paths, split, metrics), `context.py` (per-query his
 
 ## Deliverables
 - `workbook.ipynb` / `workbook.html`: the notebook (every code cell is a script above)
-- `slides.md`: presentation ([presenterm](https://github.com/mfontanini/presenterm): `presenterm slides.md`)
+- `slides.md`: presentation in [Marp](https://marp.app) Markdown. Preview with the Marp for VS Code extension, or
+  export with Marp CLI: `npx @marp-team/marp-cli@4.5.1 slides.md --allow-local-files --pdf` (or `--html`, `--pptx`)
 - `script.md`: read-along narration, one heading per slide
 
 ## Headline results (test, ~10k live candidates per query)
