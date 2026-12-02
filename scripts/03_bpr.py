@@ -24,6 +24,7 @@ import torch
 from common import P1, PROC, RES, SEED, rank_of_target
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
+torch.set_num_threads(4)                         # shared workstation: don't grab every core
 df = pd.read_parquet(PROC / "interactions.parquet")
 q = pd.read_parquet(PROC / "queries.parquet")
 av = np.load(PROC / "avail.npz")
@@ -60,17 +61,22 @@ def sample_neg(idx, mode, rng):
     return av_item[lo + (rng.random(len(idx)) * (hi - lo)).astype(np.int64)]
 
 
+@torch.no_grad()
 def evaluate(model, queries):
-    """Rank every live streamer at t for each query; return 0-based target ranks."""
-    gu = model.gu.weight.detach().cpu().numpy(); gi = model.gi.weight.detach().cpu().numpy()
-    bi = model.bi.weight.detach().cpu().numpy().ravel()
+    """Rank every live streamer at t for each query; return 0-based target ranks.
+    Queries at the same step share a candidate set, so they are scored as one matrix product."""
     rng = np.random.default_rng(SEED)
-    ranks = []
-    for u, t, tg in zip(queries.user.values, queries.t.values, queries.target.values):
+    ranks = np.zeros(len(queries), np.int64)
+    ts, us, tg = queries.t.values, queries.user.values, queries.target.values
+    for t in np.unique(ts):
+        rows = np.flatnonzero(ts == t)
         cand = av_item[av_ptr[t]:av_ptr[t + 1]]
-        s = bi[cand] + gi[cand] @ gu[u]
-        ranks.append(rank_of_target(s, int(np.searchsorted(cand, tg)), rng))
-    return np.array(ranks)
+        c = torch.tensor(cand, dtype=torch.long, device=device)
+        u = torch.tensor(us[rows], dtype=torch.long, device=device)
+        sc = (model.bi(c).squeeze(-1)[None] + model.gu(u) @ model.gi(c).T).cpu().numpy()
+        for k, r in enumerate(rows):
+            ranks[r] = rank_of_target(sc[k], int(np.searchsorted(cand, tg[r])), rng)
+    return ranks
 
 
 def train(K, lam, mode, epochs=15, bs=8192, lr=5e-3, patience=3):
