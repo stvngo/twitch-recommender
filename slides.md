@@ -1,16 +1,23 @@
 ---
-title: "**Who Will They Watch Next?**"
+title: "Who Will They Watch Next?"
 sub_title: "Ranking live Twitch streamers under dynamic availability"
 author: "CSE 158 · Assignment 2"
 theme:
-  path: themes/theme.yaml
+  path: presenterm-main/themes/dracula.yaml
   override:
-    code: 
-        theme_name: Dracula
-    footer:
-      style: template
-      right: "{current_slide} / {total_slides}"
+    code:
+      theme_name: Dracula        # presenterm's built-in Dracula highlighting
+    palette:
+      classes:                   # used by <span class="..."> in the slides (Dracula colors)
+        term:
+          foreground: "8be9fd"
+        good:
+          foreground: "50fa7b"
+        bad:
+          foreground: "ff5555"
 options:
+  implicit_slide_ends: true      # a "Title\n=====" heading starts a new slide
+  end_slide_shorthand: true      # a bare "---" line ends a slide
   list_item_newlines: 2
 ---
 
@@ -310,7 +317,7 @@ Results table (test, 44,287 queries)
 Rewatches are easy, discovery is hard
 =====================================
 
-![image:w:90%](visuals/results_rep_new.png)
+![image:w:75%](visuals/results_rep_new.png)
 
 - 68% of test targets are rewatches: history-based models put ~98% in the top-10 (BPR 78%, SASRec 82%)
 - The win is **ordering favorites**: Hit@1 on rewatches **57.6%** (trees) vs. 52.8% (rewatch count)
