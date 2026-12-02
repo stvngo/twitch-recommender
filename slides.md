@@ -5,6 +5,8 @@ author: "CSE 158 · Assignment 2"
 theme:
   path: themes/theme.yaml
   override:
+    code: 
+        theme_name: Dracula
     footer:
       style: template
       right: "{current_slide} / {total_slides}"
@@ -292,35 +294,59 @@ Results: who finds the right streamer?
 Results table (test, 44,287 queries)
 ====================================
 
-RESULTS_TABLE
+| Model | Hit@1 | Hit@10 | NDCG@10 | AUC |
+|---|---|---|---|---|
+| **Boosted trees** | **0.400** | **0.770** | **0.584** | 0.960 |
+| **Logistic regression** | 0.398 | 0.765 | 0.580 | 0.960 |
+| Jaccard (item-item) | 0.245 | 0.715 | 0.475 | 0.944 |
+| Rewatch count | 0.357 | 0.668 | 0.517 | 0.837 |
+| SASRec (uniform neg.) | 0.271 | 0.662 | 0.456 | 0.956 |
+| BPR (live neg.) | 0.227 | 0.634 | 0.415 | **0.968** |
+| Popularity | 0.031 | 0.132 | 0.073 | 0.885 |
+
+- Paired bootstrap, 95% CI: trees − rewatch Hit@1 **+4.3 pts** [4.0, 4.7]; trees − Jaccard Hit@10 **+5.5** [5.2, 5.8]; trees − SASRec Hit@1 **+12.9** [12.5, 13.4]
+- Trees vs. LR: Hit@1 +0.2 [−0.1, 0.5] → <span class="bad">not significant</span>; Hit@10 +0.5 [0.2, 0.7]
 
 Rewatches are easy, discovery is hard
 =====================================
 
 ![image:w:90%](visuals/results_rep_new.png)
 
-REP_NEW_NOTE
+- 68% of test targets are rewatches; every personalized model finds them (Hit@10 ≈ 98%)
+- The win is **ordering favorites**: Hit@1 on rewatches **57.6%** (trees) vs. 52.8% (rewatch count)
+- New streamers: ~1/3 reach the top-10 for every CF model; trees bet #1 on a favorite
 
-Live negatives help
-===================
+Uniform vs. live negatives
+==========================
 
 ![image:w:85%](visuals/results_negatives.png)
 
-NEG_NOTE
+- **BPR**: live negatives better on every metric (Hit@10 +6.3 pts)
+- **SASRec**: live negatives better **whole-list** order (AUC) but <span class="bad">worse top-10</span>
+- Live negatives teach "beat what was actually on"; uniform ones reward the familiar top
 
 Which feature groups matter?
 ============================
 
 ![image:w:80%](visuals/results_ablation.png)
 
-ABLATION_NOTE
+| Removed group | Hit@1 | Hit@10 | Hit@10 new |
+|---|---|---|---|
+| none | 40.0% | 77.0% | 32.5% |
+| − user history | 25.9% (−14.1) | 67.6% | 37.7% |
+| − collab. filtering | 39.1% (−0.9) | 69.9% (−7.1) | **9.1%** |
+| − live context | 37.9% (−2.1) | 77.1% | 32.1% |
+
+- History decides the **#1 pick**; CF fills the **rest of the top-10** with new streamers
 
 What logistic regression learned
 ================================
 
 ![image:w:100%](visuals/interp_lr_coef.png)
 
-LR_NOTE
+- **Left <1h ago → −1.4** log-odds: "just left" means done for now; 1 day – 2 weeks ≈ +1.6
+- **Broadcast age −0.33**: viewers join near the *start* of a stream (go-live alerts?)
+- **Training popularity −0.64** *given* live viewers: big-but-not-for-you streamers are the hard negatives
 
 What the boosted trees learned
 ==============================
@@ -336,7 +362,9 @@ What the boosted trees learned
 
 <!-- reset_layout -->
 
-SHAP_NOTE
+- **Watched before**: visits & watch share dominate; recency rises then falls (peak 1–3 days)
+- **Never watched**: popularity + Jaccard + BPR decide: two decision processes in one model
+- SHAP measured separately per group: history is rare (3% of rows) but decisive
 
 Validity check: the paper's protocol
 ====================================
@@ -352,7 +380,10 @@ Validity check: the paper's protocol
 Trade-offs & limitations
 ========================
 
-TRADEOFFS
+- **Pool vs. whole list**: pool holds the target 90% of the time → best top-10, but AUC 0.960 < BPR's 0.968
+- **Discovery is still hard**: ~2/3 of new-streamer targets miss the top-10
+- **Simple vs. complex**: LR is within 0.2 pts Hit@1 of the trees, fully interpretable
+- **Limits**: 43 days of 2019 data; 100k sampled users; pointwise loss (no listwise LambdaMART); BPR best at grid edge (K = 64)
 
 ---
 
@@ -367,7 +398,7 @@ Where the data comes from: LiveRec
 - Rappaz, McAuley & Aberer, **RecSys 2021**: released this dataset
 - Model: SASRec + attention over available items + repeat-time embeddings
 - Their takeaways, which we built on:
-    - **Availability**: sample negatives from live items (+21% Hit@1)
+    - **Availability**: sample negatives from live items (+21% relative Hit@1 in their MF test)
     - **Repeats**: REP alone is a strong baseline; split rep / new
     - Daily & weekly return cycles
 - Their best: Hit@1 0.41, Hit@10 0.77 (on ~800 sample-live candidates)
@@ -391,12 +422,23 @@ Live streaming beyond this dataset
 How our results compare
 =======================
 
-COMPARE
+| Finding | LiveRec paper | Ours |
+|---|---|---|
+| Rewatch baseline is strong | H@1 0.370 | <span class="good">0.357 (agree)</span> |
+| Live negatives help MF/BPR | +21% rel. Hit@1 | <span class="good">+5.1 pts Hit@1 (agree)</span> |
+| Live negatives help SASRec | 0.20 → 0.30 H@1 | <span class="bad">0.27 → 0.24 (differs)</span> |
+| Best Hit@1 | 0.41 (LiveRec, ~800 cand.) | 0.40 (trees, ~10k cand.) |
+
+- Our setting is **13× harder** (true live set), yet a feature-based ranker nearly matches their deep model
 
 Takeaways
 =========
 
-TAKEAWAYS
+1. **Availability must be honest**: sampled "live" sets leak the answer in 31% of queries
+2. **History picks #1, similarity fills the top-10**
+3. **Simple features + course models beat SASRec** by 13 pts Hit@1
+4. **Recency rises then falls**: a viewer who just left is unlikely to return
+5. **Live negatives** help BPR clearly; for SASRec it is a trade-off
 
 ---
 
