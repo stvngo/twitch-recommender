@@ -1,7 +1,7 @@
 """Assemble workbook.ipynb from the pipeline scripts + narrative markdown.
 
 Every code cell is the verbatim source of a script in scripts/, so the notebook can never drift
-from the code that produced the results. Heavy steps (6.9 GB crawl, GPU training) are wrapped in
+from the code that produced the results. Heavy steps (6.9 GB full dataset, GPU training) are wrapped in
 the %%pipeline cell magic: they run only when RUN_PIPELINE = True and are otherwise skipped, with
 their saved outputs loaded in the following cells. Light analysis runs live.
 Usage: python build_notebook.py   (then execute + export with nbconvert)
@@ -50,11 +50,11 @@ five graded parts in the same order as the talk:
 | 1 | Predictive task | task definition, evaluation protocol, metrics, baselines, validity checks |
 | 2 | Data & EDA | where the data comes from, preprocessing, the sampling artifact, exploratory figures |
 | 3 | Modeling | formulation, two-stage design, features, models, negative sampling, implementation notes |
-| 4 | Evaluation | test results with CIs, significance, rewatch vs. new, ablations, interpretation, paper-protocol check |
+| 4 | Evaluation | test results with confidence intervals (CIs), significance, rewatch vs. new, ablations, interpretation, paper-protocol check |
 | 5 | Related work | the LiveRec paper and how our results compare, repeat consumption, sequential recommenders |
 
 **How to read the code.** Every code cell is the exact source of a file in `scripts/` (repository:
-`github.com/stvngo/twitch-recommender`). Steps that need the 6.9 GB full crawl or a GPU start with
+`github.com/stvngo/twitch-recommender`). Steps that need the 6.9 GB full dataset or a GPU start with
 `%%pipeline`. They were run on a remote GPU workstation and are *skipped* here (`RUN_PIPELINE = False`);
 the cells after them load the saved outputs from `results/`. Light analysis (evaluation, figures,
 significance tests, the validity check) runs live in this notebook.
@@ -128,6 +128,19 @@ Two properties make this different from standard top-$k$ recommendation, and bot
    movies, each broadcast is new content, so rewatching is the norm and the model must balance favorites
    against discovery.
 
+### Key terms
+| Term | Meaning in this project |
+|---|---|
+| **Implicit feedback** | We only observe what people *watched*. There are no ratings and no "dislikes". |
+| **Positive** | The streamer the user actually joined at time $t$ (the label). |
+| **Negative** | A streamer the user did *not* join. Models learn to score positives above negatives. |
+| **Uniform negative** | A negative drawn at random from **all** 162,625 streamers. Most are offline at $t$, so "not watched" mostly means "not available", not "not wanted". |
+| **Live negative** | A negative drawn at random from the streamers **live at the same moment** as the positive: a real alternative the user could have picked and passed on. Example: at 8 pm Alice joins streamer A while ~10,000 others are live; a live negative is one of those ~10,000, never someone who only streams on weekends. |
+| **Collaborative filtering (CF)** | Predicting from what *other* users did: "people who watch what you watch also watch …". |
+| **Rewatch / new** | A query is a *rewatch* if the target was watched before $t$, otherwise *new* (discovery). |
+| **Candidate pool** | A short list (~141) of plausible streamers pre-selected per query before the learned model reranks them (§3.2). |
+| **Ablation** | Refitting a model with one feature group removed, to measure how much that group contributes. |
+
 ## 1.2 Evaluation protocol and metrics
 **Temporal split** (identical to the LiveRec paper, so results are comparable): with $T = 6148$ ten-minute steps,
 train = steps $[0, T-500)$, validation = $[T-500, T-250)$ (≈1.7 days), test = $[T-250, T)$ (≈1.7 days).
@@ -137,15 +150,35 @@ train = steps $[0, T-500)$, validation = $[T-500, T-250)$ (≈1.7 days), test = 
 * **Ranking:** every model scores **all** streamers live at $t$; we record the 0-based rank of the true streamer.
   Ties are broken uniformly at random (`rank_of_target`), so a model can't get a lucky rank from tie order.
 
-| Metric | Definition (one query) | Why we use it |
-|---|---|---|
-| Hit@1 | $\mathbb{1}[\text{rank} < 1]$ | is the single top pick right? |
-| Hit@10 | $\mathbb{1}[\text{rank} < 10]$ | is it in the list we'd show? |
-| NDCG@10 | $\mathbb{1}[\text{rank}<10] / \log_2(\text{rank}+2)$ | rewards placing it *near the top* of the 10 |
-| AUC | $1 - \text{rank}/(|L(t)|-1)$ | fraction of live streamers ranked below it; judges the whole list and is the quantity BPR optimizes |
+Let $r_q \in \{0, 1, \dots, n_q - 1\}$ be the 0-based rank of the true streamer for query $q$ (0 = top of the list),
+$n_q = \lvert L(t_q) \rvert$ the number of live streamers, and $Q$ the set of test queries. Every metric is an average over queries:
+
+| Metric | Full name | Formula (averaged over $q \in Q$) | Plain-language question |
+|---|---|---|---|
+| Hit@1 | Hit rate at 1 | $\mathbf{1}[r_q < 1]$ | Is our single top pick right? |
+| Hit@10 | Hit rate at 10 | $\mathbf{1}[r_q < 10]$ | Is the right streamer in the 10 we'd show? |
+| NDCG@10 | Normalized Discounted Cumulative Gain at 10 | $\mathbf{1}[r_q < 10] \,/\, \log_2(r_q + 2)$ | Is it *near the top* of those 10? (1 at rank 1, 0.63 at rank 2, 0.29 at rank 10) |
+| AUC | Area Under the ROC Curve | $1 - r_q \,/\, (n_q - 1)$ | What fraction of the other live streamers did we rank below it? |
+
+(With a single relevant item, the "ideal" discounted gain is 1, so NDCG@10 reduces to the expression shown. Per-query
+AUC equals the probability that the true streamer outscores a randomly chosen live streamer, which is exactly the
+quantity BPR, Bayesian Personalized Ranking, is trained to maximize.)
 
 Every metric is also reported separately for **rewatch** queries (target watched before $t$) and **new** ones.
 They're different problems: rewatches are about *ordering favorites*, new ones about *discovery*.
+
+**Why these metrics, in plain terms.**
+* **There are ~10,000 live streamers and only one right answer.** Plain accuracy ("did we predict exactly the right
+  streamer?") would be near zero for every model and wouldn't separate good models from bad ones. So we ask *how high*
+  the right streamer lands in our ranked list.
+* **People only look at a short list.** A recommendation row shows maybe 10 streamers, so Hit@10 asks whether the
+  right one made the list, and Hit@1 whether it was the very first suggestion.
+* **Position inside the list matters.** First place is worth more than ninth; NDCG@10 gives partial credit that
+  shrinks as the right streamer moves down.
+* **The label is noisy.** We only see the one streamer the user chose; they may have been equally happy with several
+  others. Top-$k$ metrics forgive "close" answers, and averaging over 44,287 test queries (with confidence intervals)
+  smooths out the noise of any single query.
+* **AUC checks the whole list**, not just the top, and connects to how BPR is trained.
 
 **Metrics we deliberately don't use.** With exactly one relevant item per query, Recall@k is identical to
 Hit@k and Precision@k = Hit@k / k, which orders models identically and adds no information. Balanced error rate is a
@@ -156,19 +189,19 @@ the whole list, and Hit/NDCG cover the top.
 | Baseline | Score of a live streamer $i$ | Course topic |
 |---|---|---|
 | Random | constant (all ties) | floor |
-| Popularity | # training interactions of $i$ | popularity |
-| Live viewers | viewers of $i$ at $t-1$ (full crawl) | popularity, conditioned on availability |
-| Rewatch count | # times $u$ watched $i$ before $t$ (LiveRec's REP) | repeat consumption |
+| Popularity (POP) | # training interactions of $i$ | popularity |
+| Live viewers | viewers of $i$ at $t-1$ (full dataset) | popularity, conditioned on availability |
+| Rewatch count (REP, LiveRec's "repeat" baseline) | # times $u$ watched $i$ before $t$ | repeat consumption |
 | Rewatch (last 16) | same, within the last 16 interactions (REP exactly as in the paper) | repeat consumption |
 | Recency | $-$hours since $u$ last watched $i$ | repeat consumption (Anderson et al. 2014) |
-| Jaccard | $\max_{h \in \text{recent}(u)} J(i, h)$ over viewer sets | similarity-based recommendation |
+| Jaccard similarity (item-to-item CF) | $\max_{h \in \text{recent}(u)} J(i, h)$, where $J(i,h) = \frac{\lvert U_i \cap U_h \rvert}{\lvert U_i \cup U_h \rvert}$ over viewer sets $U$ | similarity-based recommendation |
 | Markov chain | $P(i \mid \text{last streamer of } u)$ from training transitions | sequential / temporal models |
-| BPR-MF | $\beta_i + \gamma_u \cdot \gamma_i$ (uniform vs. live negatives) | one-class / implicit feedback |
-| SASRec | self-attention over $u$'s last 50 streamers (GPU) | sequential recommendation (deep comparison point) |
+| BPR-MF (Bayesian Personalized Ranking matrix factorization) | $\beta_i + \gamma_u \cdot \gamma_i$ (uniform vs. live negatives) | one-class / implicit feedback |
+| SASRec (Self-Attentive Sequential Recommendation) | self-attention over $u$'s last 50 streamers (GPU) | sequential recommendation (deep comparison point) |
 
 ## 1.4 How we assess validity
 * **No leakage from the future.** Every feature uses data from before $t$; base models (popularity, Jaccard, Markov, BPR, SASRec) are fit on the training window only.
-* **Honest availability.** Who is live comes from the *full* crawl, not the 100k sample (§2.3 shows why this matters).
+* **Honest availability.** Who is live comes from the *full* dataset, not the 100k sample (§2.3 shows why this matters).
 * **Selection on validation only.** All hyperparameters are tuned on validation; the test set is used once.
 * **Uncertainty.** 95% bootstrap intervals over test queries, plus a *paired* bootstrap for differences (every model ranks the same queries).
 * **Reproduction check.** Under the paper's own protocol we reproduce their published POP and REP numbers (§4.6).
@@ -183,16 +216,16 @@ md(r"""
 The **Twitch dataset** of Rappaz, McAuley & Aberer (RecSys 2021), from McAuley's dataset page. The authors
 queried the public Twitch API every **10 minutes for 43 days** (July 2019), listing every live stream and every
 logged-in user in its chat. Each row is `(user, stream id, streamer, start step, stop step)`: the first and last
-crawl round at which the user was seen in that stream's chat. Usernames are anonymized; streamer names are public channel names.
+collection round at which the user was seen in that stream's chat. Usernames are anonymized; streamer names are public channel names.
 
-| | Benchmark (`100k_a.csv`, what we model) | Full crawl (`full_a.csv.gz`) |
+| | Benchmark (`100k_a.csv`, what we model) | Full dataset (`full_a.csv.gz`) |
 |---|---|---|
 | Users | 100,000 (uniform sample) | 15.5M |
 | Streamers | 162,625 | 465k |
 | Interactions | 3,051,733 | 474.7M |
 | Size | 109 MB | 6.9 GB |
 
-We model the 100k-user benchmark (users, histories, labels), and use the full crawl *only* to know which
+We model the 100k-user benchmark (users, histories, labels), and use the full dataset *only* to know which
 streamers are live and how many people are watching them.
 """)
 code(r"""
@@ -205,17 +238,17 @@ df.head()
 md(r"""
 ## 2.2 Preprocessing
 1. **Encoding.** Users get integer ids; streamers are indexed by their position in the sorted list of names, so the
-   same index is used on the full crawl. Some streamers are literally named `null` or `nan`, so pandas' NA parsing is disabled.
-2. **Reducing the full crawl** (`00_reduce_full_crawl.py`, on the GPU workstation: 474.7M rows in ≈7.5 minutes). For our 162,625
+   same index is used on the full dataset. Some streamers are literally named `null` or `nan`, so pandas' NA parsing is disabled.
+2. **Reducing the full dataset** (`00_reduce_full_dataset.py`, on the GPU workstation: 474.7M rows in ≈7.5 minutes). For our 162,625
    streamers we keep (a) every broadcast (stream id → first and last step) and (b) the viewer count at every step.
 3. **Live sets** (`01_preprocess.py`). A streamer is live at step $s$ if one of its broadcasts spans $s$. For every step we store
-   the sorted live streamers, their viewer counts, and how long each broadcast has been running, as compressed CSR arrays.
+   the sorted live streamers, their viewer counts, and how long each broadcast has been running, as compressed sparse row (CSR) arrays.
 4. **Queries.** Validation: a user's last interaction before $T-250$ if it starts in $[T-500, T-250)$. Test: a user's last
    interaction overall if it starts in $[T-250, T)$.
-5. **Checks.** 100% of the sample's broadcasts exist in the full crawl, and 100% of targets are live at their query time.
+5. **Checks.** 100% of the sample's broadcasts exist in the full dataset, and 100% of targets are live at their query time.
 """)
-script("00_reduce_full_crawl.py", heavy=True, where="GPU workstation, needs the 6.9 GB crawl")
-script("01_preprocess.py", heavy=True, where="needs the reduced crawl tables")
+script("00_reduce_full_dataset.py", heavy=True, where="GPU workstation, needs the 6.9 GB full dataset")
+script("01_preprocess.py", heavy=True, where="needs the reduced full-dataset tables")
 code(r"""
 stats = load("preprocess_stats.json")
 pd.Series({k: v for k, v in stats.items() if not isinstance(v, dict)}).to_frame("value")
@@ -226,7 +259,7 @@ pd.DataFrame({"queries": stats["queries"], "repeat rate (full history)": stats["
 """)
 
 md(r"""
-## 2.3 The sampling artifact: why availability comes from the full crawl
+## 2.3 The sampling artifact: why availability comes from the full dataset
 The paper's code infers "live" from the 100k sample itself: a streamer is live at $s$ if *some sampled user* is in its chat.
 That has two problems:
 
@@ -237,7 +270,7 @@ That has two problems:
 
 These aren't new channels. Affected targets have a median of 19 sampled viewers over 43 days (≈3,000 real viewers at a
 0.65% sampling rate), 90% were already active during training, and 59% are rewatches. They're loyal small communities, so
-dropping them would bias the evaluation toward big streamers. Taking availability from the full crawl keeps every query
+dropping them would bias the evaluation toward big streamers. Taking availability from the full dataset keeps every query
 and gives honest audience-size features.
 """)
 script("02_eda.py", heavy=False)
@@ -259,14 +292,14 @@ interactions. *Consequence:* popularity is a real signal, and collaborative filt
 code('show("eda_long_tail", 700)')
 md(r"""
 **Audiences form communities.** The top 10% of streamers (16,262 streamers, 88% of watch time) placed by shared audience:
-truncated SVD of the streamer × viewer matrix (latent factors), then t-SNE to 2D. Dot area ∝ watch time. *Consequence:*
+truncated SVD (singular value decomposition) of the streamer × viewer matrix (latent factors, as in class), then t-SNE (t-distributed stochastic neighbor embedding) to 2D. Dot area ∝ watch time. *Consequence:*
 item-to-item similarity should help, since a user's next streamer is likely in the same community. The clusters are probably
 language or game communities, but the dataset has no metadata to confirm that.
 """)
 script("02b_popular_map.py", heavy=True, where="t-SNE on 16k streamers, ≈1 min")
 code('show("eda_popular_map", 800)')
 md(r"""
-**Even the biggest streamers go offline.** Daily watch hours of the 10 largest streamers (full crawl). Off days and event
+**Even the biggest streamers go offline.** Daily watch hours of the 10 largest streamers (full dataset). Off days and event
 spikes (e.g. riotgames) mean a streamer's overall popularity doesn't say whether they're watchable *now*. *Consequence:*
 always rank only the live set; use live viewers rather than static popularity alone. (Small multiples rather than 10
 overlapping lines: 10 colors can't all be told apart.)
@@ -356,13 +389,13 @@ md(r"""
 |---|---|---|
 | History | `log_cnt` (log visits), `watch_share` (share of the user's watch time), `log_hours_since`, `is_new` | favorites curve; recency rises then falls |
 | Collaborative filtering | `bpr` (BPR score, live negatives), `jaccard` (max similarity to the user's **other** recent streamers), `markov` | community structure |
-| Live context | `log_viewers` (viewers at $t-1$, full crawl), `log_pop` (training popularity), `log_age` (broadcast age) | skew; availability |
+| Live context | `log_viewers` (viewers at $t-1$, full dataset), `log_pop` (training popularity), `log_age` (broadcast age) | skew; availability |
 
 Two decisions worth spelling out:
 * **Jaccard excludes self-similarity in the ranker.** A streamer is perfectly similar to itself, so with self-similarity every
-  recently watched candidate gets 1 and the feature duplicates "watched before". That muddled attribution in our first run (SHAP and
+  recently watched candidate gets 1 and the feature duplicates "watched before". That muddled attribution in our first run (SHAP, SHapley Additive exPlanations, and
   the ablation disagreed). The *baseline* Jaccard keeps self-similarity, as in classic item-to-item CF.
-* **Logistic regression gets recency as 0/1 day buckets** (`<1h`, `1h–1d`, `1–2d`, `2–3d`, `3–7d`, `1–2w`, `>2w`; all zero = never watched).
+* **Logistic regression (LR) gets recency as 0/1 day buckets** (`<1h`, `1h–1d`, `1–2d`, `2–3d`, `3–7d`, `1–2w`, `>2w`; all zero = never watched).
   Only continuous features are standardized, so each bucket coefficient reads as log-odds relative to a never-watched streamer.
 """)
 script("05_features.py", heavy=True, where="≈5 min on the workstation, 12.9M rows")
@@ -382,7 +415,7 @@ md(r"""
 | SASRec | reads the whole ordered history with attention | needs a GPU; opaque; ignores who is live at $t$ |
 
 We skipped random forests (same family as boosted trees, typically weaker, slower) and deep feature-interaction models such
-as DeepFM (they shine on huge sparse ID inputs, not ~10 dense features).
+as DeepFM (a deep factorization-machine model; they shine on huge sparse ID inputs, not ~10 dense features).
 
 **Negative sampling.** Implicit feedback needs negatives. *Uniform* negatives are drawn from the whole catalogue, and most are
 offline, so the model partly learns "is this streamer ever on?". *Live* negatives are drawn from streamers live at the same step:
@@ -422,11 +455,11 @@ pd.DataFrame([{"negatives": m, "epochs": len(load(f"sasrec_{m}.json")["log"]),
 """)
 md(r"""
 ## 3.5 Implementation notes: scaling, tuning, and pitfalls
-* **Scale.** The 474.7M-row crawl can't be processed on a 16 GB laptop; it was reduced on a remote workstation (62 GB RAM,
+* **Scale.** The 474.7M-row full dataset can't be processed on a 16 GB laptop; it was reduced on a remote workstation (62 GB RAM,
   RTX PRO 6000 GPU), where BPR and SASRec also trained. Live sets are stored as CSR arrays (one pointer per step), so
   "who is live at $t$" is a slice.
 * **Pitfalls we hit and fixed.**
-  (1) Sampled live sets leaked the answer (§2.3), so we switched to the full crawl.
+  (1) Sampled live sets leaked the answer (§2.3), so we switched to the full dataset.
   (2) Jaccard self-similarity duplicated "watched before" in the ranker, so we excluded it there.
   (3) `np.load` of an `.npz` re-reads an array from disk on every access, which made per-query scoring ~10× slower, so arrays are now loaded once.
   (4) BPR's evaluation ran one tiny CPU matrix product per query and oversubscribed the shared machine's cores, so queries are now batched by time step on the GPU.
@@ -563,8 +596,8 @@ Popularity matches LiveRec's Table 2 to the third decimal (0.0320 vs. 0.0317 Hit
 * **Discovery stays hard.** ~2/3 of new-streamer targets miss the top-10 for every model; content features (game, language) would
   likely help, but the dataset has none.
 * **Simple vs. complex.** Logistic regression is within 0.2 pts Hit@1 of the trees (not significant) and fully interpretable.
-* **Scope.** 43 days of 2019 data; a 100k-user sample (availability from the full crawl); pointwise loss (a listwise objective such
-  as LambdaMART might help); BPR's best configuration sat at the edge of its grid ($K = 64$, $\lambda = 10^{-4}$); SASRec used
+* **Scope.** 43 days of 2019 data; a 100k-user sample (availability from the full dataset); pointwise loss (a listwise objective such
+  as LambdaMART, gradient-boosted trees trained directly for ranking quality, might help); BPR's best configuration sat at the edge of its grid ($K = 64$, $\lambda = 10^{-4}$); SASRec used
   $d = 64$ (the paper used 128).
 """)
 
@@ -581,7 +614,7 @@ Takeaways we built on:
 * **Availability-aware sampling:** drawing negatives from available items gave a 21% relative Hit@1 gain in their matrix-factorization experiment.
 * **Repeat consumption:** the REP baseline (repeat count in the input sequence) is very strong; report rewatch and new separately.
 * **Temporal structure:** daily and weekly return cycles; short-term returns behave differently (their first time bucket stands apart).
-* Their best results: LiveRec Hit@1 0.412, Hit@10 0.766 (SASRec 0.300 / 0.722; BERT4Rec 0.352 / 0.709; REP 0.370 / 0.535).
+* Their best results: LiveRec Hit@1 0.412, Hit@10 0.766 (SASRec 0.300 / 0.722; BERT4Rec, a BERT-style bidirectional Transformer recommender, 0.352 / 0.709; REP 0.370 / 0.535).
 
 ## 5.2 Repeat consumption
 * **Anderson et al., "The dynamics of repeat consumption" (WWW 2014):** across domains, repeat choices are driven by recency and item quality.
@@ -592,7 +625,7 @@ Takeaways we built on:
 
 ## 5.3 Implicit feedback and sequential recommendation
 * **Rendle et al., BPR (UAI 2009):** pairwise ranking from implicit feedback, which optimizes AUC (our BPR baseline and the AUC metric).
-* **Rendle et al., FPMC (WWW 2010):** matrix factorization combined with first-order Markov transitions (our Markov baseline is the non-personalized part).
+* **Rendle et al., FPMC, Factorizing Personalized Markov Chains (WWW 2010):** matrix factorization combined with first-order Markov transitions (our Markov baseline is the non-personalized part).
 * **Kang & McAuley, SASRec (ICDM 2018)** and **Sun et al., BERT4Rec (CIKM 2019):** self-attention over interaction sequences (our deep comparison point).
 
 ## 5.4 Live streaming more broadly
@@ -614,7 +647,7 @@ feature-based ranker built from course models (popularity, rewatch/recency, Jacc
 
 ---
 # Conclusion
-1. **Availability must be honest.** Inferring "live" from a user sample leaks the answer in 31% of queries; the full crawl fixes it.
+1. **Availability must be honest.** Inferring "live" from a user sample leaks the answer in 31% of queries; the full dataset fixes it.
 2. **History picks #1, similarity fills the top-10.** Ablations and SHAP agree.
 3. **Simple features + course models beat SASRec** by 12.9 pts Hit@1; logistic regression is statistically tied with boosted trees on Hit@1.
 4. **Recency rises then falls.** A viewer who just left rarely comes straight back; EDA, LR buckets and SHAP all show it.

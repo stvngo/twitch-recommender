@@ -11,7 +11,7 @@ This mirrors LiveRec's top-k pre-ranking before its attention layer.
 One row per (query, pooled streamer). Features (all observable at decision time):
   history : log_cnt, watch_share, log_hours_since, is_new          (user's own past)
   CF      : bpr, jaccard, markov                                   (models fit on train window)
-  context : log_viewers (t-1, full crawl), log_pop (train), log_age (broadcast age)
+  context : log_viewers (t-1, full dataset), log_pop (train), log_age (broadcast age)
 """
 import time
 
@@ -22,7 +22,7 @@ from common import PROC, SEED, STEPS_PER_HOUR
 from context import Context, history_features
 
 TOPN = 50
-NEVER_HOURS = 43 * 24.0                      # "never watched" is treated as watched before the crawl
+NEVER_HOURS = 43 * 24.0                      # "never watched" is treated as watched before the data starts
 ctx = Context()
 bpr = dict(np.load(PROC / "bpr_live.npz"))      # dict(): read arrays once (NpzFile re-reads per access)
 rng = np.random.default_rng(SEED)

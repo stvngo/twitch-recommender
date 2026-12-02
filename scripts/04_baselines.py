@@ -3,7 +3,7 @@
 Baselines (all from the course, all ranking the *full* live set at time t):
   random      no information                                   -> floor
   pop         interactions in the training window (100k sample) -> classic popularity
-  live_pop    viewers at the previous snapshot (full crawl)     -> "what's big right now"
+  live_pop    viewers at the previous snapshot (full dataset)     -> "what's big right now"
   rep         times the user watched this streamer before       -> LiveRec's REP (full history)
   rep16       same, but only within the last 16 interactions    -> REP exactly as in the paper
   recency     how recently the user last watched it             -> Anderson et al. 2014

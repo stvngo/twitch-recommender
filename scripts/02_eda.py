@@ -4,7 +4,7 @@ Every figure answers one question that later justifies a modeling decision:
   long_tail      Is popularity skewed?                    -> popularity baselines/features
   daily_cycle    Does viewing have a rhythm?              -> availability changes every step
   return_gap     When do viewers come back to a streamer? -> recency feature, day-sized buckets
-  live_sets      Does the 100k sample see who is live?    -> use the full crawl for availability
+  live_sets      Does the 100k sample see who is live?    -> use the full dataset for availability
   favorites      Which past streamers get rewatched?      -> count + recency features
 """
 import json
@@ -59,7 +59,7 @@ ax.annotate(f"Top 1% → {top1:.0%} of watch time", (1, top1 * 100), xytext=(1.6
 ax.set_title("Watch time is concentrated in few streamers")
 save(fig, "eda_long_tail")
 
-# ------------------------------------------------------------------ 2. daily rhythm (sample viewers + full-crawl live streamers)
+# ------------------------------------------------------------------ 2. daily rhythm (sample viewers + full-dataset live streamers)
 dur = df.dur.values.astype(np.int64)
 offs = np.arange(dur.sum()) - np.repeat(np.cumsum(dur) - dur, dur)
 cover_step = np.repeat(df.start.values.astype(np.int64), dur) + offs
@@ -69,7 +69,7 @@ days = np.arange(T) / STEPS_PER_DAY
 fig, ax = plt.subplots(figsize=(9, 3.8))
 win = slice(0, 14 * STEPS_PER_DAY)
 ax.plot(days[win], live_full[win] / 1000, color=BLUE, lw=1.6)
-ax.set_xlabel("Day of crawl")
+ax.set_xlabel("Day")
 ax.set_ylabel("Live streamers (k)")
 ax.set_xlim(0, 14)
 ax.set_ylim(0)
@@ -103,14 +103,14 @@ ax.set_ylabel("Returns (log)")
 ax.set_title("Viewers return to streamers on a daily cycle")
 save(fig, "eda_return_gap")
 
-# ------------------------------------------------------------------ 4. who is live: 100k sample vs full crawl
+# ------------------------------------------------------------------ 4. who is live: 100k sample vs full dataset
 live_sample = np.zeros(T, np.int64)
 cell = np.unique(cover_step * NV + np.repeat(df.item.values.astype(np.int64), dur))
 np.add.at(live_sample, cell // NV, 1)
 fig, ax = plt.subplots(figsize=(9, 3.8))
 win = slice(P2, T)
 x = (np.arange(T)[win] - P2) / STEPS_PER_DAY
-ax.plot(x, live_full[win] / 1000, color=BLUE, label="Full crawl (15.5M users)")
+ax.plot(x, live_full[win] / 1000, color=BLUE, label="Full dataset (15.5M users)")
 ax.plot(x, live_sample[win] / 1000, color=ORANGE, label="100k-user sample")
 ax.set_ylim(0)
 ax.set_xlabel("Day of test window")

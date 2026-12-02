@@ -1,15 +1,15 @@
-"""Reduce the full Twitch crawl (6.9 GB, 15.5M users) to two small tables.
+"""Reduce the full Twitch dataset (6.9 GB, 15.5M users) to two small tables.
 
 Run on the remote workstation (rappel). Why we need it: in the 100k-user sample a small
 streamer often looks "live" only because the very user we are predicting is in their chat,
-which leaks the answer. The full crawl tells us who is truly live and how many people
+which leaks the answer. The full dataset tells us who is truly live and how many people
 are watching, independently of our sampled users.
 
 Outputs (restricted to the 162,625 streamers that appear in the 100k benchmark):
   streams.parquet      one row per broadcast: stream id, streamer index, first/last step
   live_counts.parquet  (step, streamer index, viewers) for every step a streamer had viewers
 
-Usage: python 00_reduce_full_crawl.py <full_a.csv.gz> <vocab.txt> <out_dir>
+Usage: python 00_reduce_full_dataset.py <full_a.csv.gz> <vocab.txt> <out_dir>
 """
 import sys
 import time

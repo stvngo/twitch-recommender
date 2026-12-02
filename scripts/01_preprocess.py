@@ -2,8 +2,8 @@
 
 Inputs
   data/raw/100k_a.csv                 100k sampled users (our users, items, and labels)
-  data/processed/full_streams.parquet broadcasts from the full crawl  (from 00_reduce_full_crawl.py)
-  data/processed/full_live.parquet    viewer counts per (step, streamer) from the full crawl
+  data/processed/full_streams.parquet broadcasts from the full dataset  (from 00_reduce_full_dataset.py)
+  data/processed/full_live.parquet    viewer counts per (step, streamer) from the full dataset
 
 Outputs
   data/processed/interactions.parquet  integer-encoded interactions, sorted by (user, start)
@@ -21,7 +21,7 @@ df, names = load_interactions()
 NV = len(names)
 df.to_parquet(PROC / "interactions.parquet", index=False)
 
-# ---------------------------------------------------------------- availability from the full crawl
+# ---------------------------------------------------------------- availability from the full dataset
 # A streamer is live at step s if one of its broadcasts (stream ids) spans s: first <= s < last.
 streams = pd.read_parquet(PROC / "full_streams.parquet")
 live = pd.read_parquet(PROC / "full_live.parquet")
@@ -72,7 +72,7 @@ last16 = hist.groupby("index").tail(16)
 seen16 = set(zip(last16["index"], last16["item"]))
 q["is_rep16"] = [(i, it) in seen16 for i, it in zip(q.index, q.target)]
 
-# sanity: the target must be live at t under full-crawl availability
+# sanity: the target must be live at t under full-dataset availability
 ok = np.isin(q.t.values.astype(np.int64) * NV + q.target.values, keys)
 q["n_live"] = n_live[q.t.values]
 q = q[ok & (q.n_hist > 0)].reset_index(drop=True)   # need >= 1 past interaction to personalize
@@ -83,7 +83,7 @@ stats = {
     "n_interactions": int(len(df)), "n_users": int(df.user.nunique()), "n_streamers": int(NV),
     "full_streams_kept": int(len(streams)),
     "sample_streams_found_in_full": float(np.isin(df.stream.unique(), streams.stream.values).mean()),
-    "target_live_in_full_crawl": float(ok.mean()),
+    "target_live_in_full_dataset": float(ok.mean()),
     "live_per_step_mean_test": float(n_live[P2:].mean()),
     "queries": q.split.value_counts().to_dict(),
     "repeat_rate": q.groupby("split").is_rep.mean().to_dict(),

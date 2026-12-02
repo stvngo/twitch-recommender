@@ -1,6 +1,6 @@
 """Shared constants, data loading, and evaluation helpers for the Twitch project.
 
-Time is measured in *steps*: the crawler took one snapshot of Twitch every 10 minutes,
+Time is measured in *steps*: the data was collected as one snapshot of Twitch every 10 minutes,
 so 6 steps = 1 hour and 144 steps = 1 day. The dataset spans 6,148 steps (~43 days).
 """
 from pathlib import Path
@@ -29,7 +29,7 @@ def load_interactions():
     """Load the 100k-user benchmark file and integer-encode users and streamers.
 
     Streamers are indexed by their position in the alphabetically sorted list of names,
-    so the same index is reproducible on any machine (we reuse it on the full crawl).
+    so the same index is reproducible on any machine (we reuse it on the full dataset).
     """
     # keep_default_na=False: some streamers are literally named "null" or "nan"
     df = pd.read_csv(RAW / "100k_a.csv", header=None, names=COLS, keep_default_na=False)

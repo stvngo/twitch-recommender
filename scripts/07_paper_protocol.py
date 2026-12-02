@@ -3,7 +3,7 @@
 Paper protocol: a streamer is 'live' at step s if some *sampled* user is in its chat at s,
 and REP counts repeats only within the last 16 interactions. If our REP/POP numbers match the
 paper's Table 2 (REP H@1 0.3698, H@10 0.5347; POP H@1 0.0317, H@10 0.1350), our queries,
-split and metrics are consistent with theirs. Comparing with our full-crawl protocol then shows
+split and metrics are consistent with theirs. Comparing with our full-dataset protocol then shows
 how much the sampling artifact changes the picture.
 """
 import json

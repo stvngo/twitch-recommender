@@ -1,6 +1,6 @@
-"""EDA extra: daily watch time of the 10 biggest streamers over the 43-day crawl.
+"""EDA extra: daily watch time of the 10 biggest streamers over the 43-day dataset.
 
-Uses the full crawl's viewer counts (all 15.5M users), not the 100k sample.
+Uses the full dataset's viewer counts (all 15.5M users), not the 100k sample.
 Viewer-hours per day = sum over that day's 144 snapshots of (viewers x 10 minutes).
 Small multiples (one panel per streamer, shared y-axis) instead of 10 overlapping colored
 lines: 10 hues cannot all be told apart, and overlapping daily lines would be unreadable.
@@ -20,7 +20,7 @@ n_days = int(np.ceil(T / STEPS_PER_DAY))
 top10 = live.groupby("item").viewers.sum().nlargest(10).index.values
 daily = (live[live.item.isin(top10)].groupby(["item", "day"]).viewers.sum() * 10 / 60 / 1000) \
     .unstack(fill_value=0).reindex(columns=range(n_days), fill_value=0)   # thousand viewer-hours / day
-daily = daily.iloc[:, :-1]                    # last day is partial (crawl ends mid-day)
+daily = daily.iloc[:, :-1]                    # last day is partial (data ends mid-day)
 
 colors = [BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN, VIOLET, RED, BLUE, ORANGE]
 fig, axes = plt.subplots(2, 5, figsize=(15, 6), sharex=True, sharey=True)
