@@ -80,16 +80,25 @@ class Context:
         self.cooc.data[self.cooc.data < 2] = 0       # one shared viewer is noise; also keeps it fast
         self.cooc.eliminate_zeros()
 
-    def jaccard_max(self, hist_items, cand):
-        """For each candidate: max Jaccard similarity to any of the user's recent streamers."""
+    def jaccard_max(self, hist_items, cand, exclude_self=False):
+        """For each candidate: max Jaccard similarity to any of the user's recent streamers.
+
+        A streamer is perfectly similar to itself, so with exclude_self=False a recently watched
+        candidate scores 1 (classic item-to-item CF, used as a baseline). The ranker uses
+        exclude_self=True so this feature only says "similar to *other* streamers you watch",
+        leaving repeat information to the history features.
+        """
         if len(hist_items) == 0:
             return np.zeros(len(cand), np.float32)
         rows = self.cooc[hist_items]                                     # |H| x NV sparse
         r = rows.tocoo()
         inter = r.data
         union = self.n_viewers[hist_items][r.row] + self.n_viewers[r.col] - inter
+        sim = inter / np.maximum(union, 1)
+        if exclude_self:
+            sim = np.where(np.asarray(hist_items)[r.row] == r.col, 0.0, sim)
         best = np.zeros(self.NV, np.float32)
-        np.maximum.at(best, r.col, inter / np.maximum(union, 1))
+        np.maximum.at(best, r.col, sim)
         return best[cand]
 
     def markov_prob(self, last, cand):

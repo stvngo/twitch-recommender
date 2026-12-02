@@ -17,6 +17,7 @@ import time
 
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
@@ -47,7 +48,11 @@ print(f"train rows {len(tr):,} ({tr.qid.nunique():,} queries), test rows {len(te
 
 def make(kind, p):
     if kind == "lr":
-        return make_pipeline(StandardScaler(), LogisticRegression(C=p["C"], max_iter=500))
+        # standardize continuous features only; recency indicators stay 0/1 so each coefficient is
+        # "log-odds relative to a never-watched streamer", directly comparable across buckets
+        cont = [f for f in LR_FEATS if f not in REC_NAMES]
+        prep = ColumnTransformer([("z", StandardScaler(), cont), ("bin", "passthrough", REC_NAMES)])
+        return make_pipeline(prep, LogisticRegression(C=p["C"], max_iter=500))
     return HistGradientBoostingClassifier(learning_rate=p["lr"], max_leaf_nodes=p["leaves"], max_iter=400,
                                           l2_regularization=1.0, early_stopping=True,
                                           validation_fraction=0.1, n_iter_no_change=20, random_state=SEED)
@@ -128,7 +133,8 @@ json.dump({"tuning": tuning, "best": best, "test": summaries,
 
 # ------------------------------------------------------------------ interpretation
 lr = models["lr"]
-coef = pd.Series(lr[-1].coef_[0], index=LR_FEATS)               # per 1 std. dev. of each feature
+# column order after the ColumnTransformer: continuous (per 1 std. dev.), then 0/1 recency indicators
+coef = pd.Series(lr[-1].coef_[0], index=[f for f in LR_FEATS if f not in REC_NAMES] + REC_NAMES)
 coef.to_csv(RES / "lr_coefficients.csv")
 import shap                                                      # noqa: E402
 

@@ -40,7 +40,7 @@ for k, r in enumerate(ctx.q.itertuples()):
     hf = history_features(ctx, r.qid, r.t, cand)
     recent = ctx.last_items.get(r.qid, np.array([], np.int64))
     f_bpr = bpr["bi"][cand] + bpr["gi"][cand] @ bpr["gu"][r.user]
-    f_jac = ctx.jaccard_max(recent, cand)
+    f_jac = ctx.jaccard_max(recent, cand, exclude_self=True)    # similarity to *other* recent streamers
     f_mkv = ctx.markov_prob(ctx.last_item[r.qid], cand)
 
     pool = np.unique(np.concatenate([np.flatnonzero(hf["cnt"] > 0), top(f_bpr, TOPN), top(viewers_prev, TOPN),
