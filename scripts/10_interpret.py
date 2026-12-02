@@ -25,16 +25,29 @@ LABEL = {"log_cnt": "Past visits (log)", "watch_share": "Share of user's watch t
          "rec_>2w": "Last watched >2w ago"}
 
 # ------------------------------------------------------------------ LR coefficients
-coef = pd.read_csv(RES / "lr_coefficients.csv", index_col=0).iloc[:, 0].sort_values()
-fig, ax = plt.subplots(figsize=(8.5, 6))
-y = np.arange(len(coef))
-ax.barh(y, coef.values, color=[BLUE if v > 0 else ORANGE for v in coef.values], height=0.65)
+coef = pd.read_csv(RES / "lr_coefficients.csv", index_col=0).iloc[:, 0]
+rec = [c for c in coef.index if c.startswith("rec_")]
+cont = coef.drop(rec).sort_values()
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), gridspec_kw={"width_ratios": [1.15, 1]})
+ax = axes[0]
+y = np.arange(len(cont))
+ax.barh(y, cont.values, color=[BLUE if v > 0 else ORANGE for v in cont.values], height=0.65)
 ax.axvline(0, color=INK2, lw=0.8)
-ax.set_yticks(y)
-ax.set_yticklabels([LABEL[c] for c in coef.index], fontsize=11)
-ax.set_xlabel("Change in log-odds per 1 std. dev.")
+ax.set_yticks(y); ax.set_yticklabels([LABEL[c] for c in cont.index], fontsize=11)
+ax.set_xlabel("Log-odds change per 1 std. dev.")
 ax.grid(axis="y", visible=False)
-ax.set_title("Logistic regression: what raises the odds")
+ax.set_title("Continuous features", fontsize=13)
+ax = axes[1]
+x = np.arange(len(rec))
+ax.bar(x, coef[rec].values, color=[BLUE if v > 0 else ORANGE for v in coef[rec].values], width=0.65)
+ax.axhline(0, color=INK2, lw=0.8)
+ax.set_xticks(x); ax.set_xticklabels([c.replace("rec_", "") for c in rec], fontsize=10.5)
+ax.set_xlabel("Last watched")
+ax.set_ylabel("Log-odds vs. never watched")
+ax.grid(axis="x", visible=False)
+ax.set_title("Recency (0/1 indicators)", fontsize=13)
+fig.suptitle("Logistic regression: what raises the odds", x=0.01, ha="left", fontsize=16, fontweight="bold")
+fig.tight_layout()
 save(fig, "interp_lr_coef")
 
 # ------------------------------------------------------------------ SHAP importance
