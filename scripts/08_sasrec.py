@@ -22,7 +22,7 @@ from common import P1, PROC, RES, SEED, rank_of_target, summarize_ranks
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else "live"
 L, D, BLOCKS, HEADS, DROP = 50, 64, 2, 1, 0.2
-N_NEG, BS, LR, EPOCHS, PATIENCE = 8, 256, 1e-3, 40, 4
+N_NEG, BS, LR, EPOCHS, PATIENCE = 8, 256, 1e-3, 150, 5
 torch.manual_seed(SEED); np.random.seed(SEED)
 dev = "cuda"
 
