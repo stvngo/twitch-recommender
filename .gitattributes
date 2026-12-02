@@ -1,0 +1,2 @@
+# keep notebooks out of GitHub's language breakdown
+*.ipynb linguist-detectable=false
