@@ -100,14 +100,18 @@ fig, ax = plt.subplots(figsize=(10, 4.6))
 x = np.arange(len(sel)); w = 0.38
 ax.bar(x - w / 2, T.loc[sel, "hit10_rep"] * 100, w, color=BLUE, label="Rewatch (seen before)")
 ax.bar(x + w / 2, T.loc[sel, "hit10_new"] * 100, w, color=ORANGE, label="New streamer")
+short = {"rep": "Rewatch\ncount", "jaccard": "Jaccard", "bpr_live": "BPR\n(live neg.)",
+         "sasrec_uniform": "SASRec\n(uniform neg.)", "lr": "Logistic\nregression", "gbdt": "Boosted\ntrees"}
 ax.set_xticks(x)
-ax.set_xticklabels([NAMES[m] for m in sel], fontsize=10.5)
+ax.set_xticklabels([short[m] for m in sel], fontsize=11)
+for xx, v in zip(x, T.loc[sel, "hit10_new"]):
+    ax.text(xx + w / 2, v * 100 + 1.5, f"{v:.0%}", ha="center", fontsize=10, color=INK2)
 ax.yaxis.set_major_formatter(PercentFormatter())
 ax.set_ylabel("Hit@10")
-ax.set_ylim(0, 105)
+ax.set_ylim(0, 100)
 ax.grid(axis="x", visible=False)
-ax.legend(loc="upper left", ncols=2)
-ax.set_title("Rewatches are easy; new streamers are hard")
+ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncols=2, fontsize=11)
+ax.set_title("Rewatches are easy; new streamers are hard", pad=34)
 save(fig, "results_rep_new")
 
 # ------------------------------------------------------------------ figure: uniform vs live negatives
@@ -137,7 +141,7 @@ ax.barh(yv, T.loc[abl, "hit1"] * 100, color=[BLUE] + [GRAY] * 3, height=0.6)
 for yy, m in zip(yv, abl):
     ax.text(T.loc[m, "hit1"] * 100 + 0.6, yy, f"{T.loc[m, 'hit1']:.1%}", va="center", fontsize=10.5, color=INK2)
 ax.set_yticks(yv); ax.set_yticklabels(["All features", "− live context", "− collab. filtering", "− user history"])
-ax.xaxis.set_major_formatter(PercentFormatter())
+ax.xaxis.set_major_formatter(PercentFormatter(decimals=0))
 ax.set_xlabel("Hit@1 on test")
 ax.grid(axis="y", visible=False)
 ax.set_title("User history matters most")

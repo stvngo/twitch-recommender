@@ -1,0 +1,41 @@
+train rows 6,637,780 (47,146 queries), test rows 6,250,189 (44,287 queries)
+lr {'C': 0.01} CV Hit@10 (pool) 0.7431  [34s]
+lr {'C': 0.1} CV Hit@10 (pool) 0.7429  [35s]
+lr {'C': 1.0} CV Hit@10 (pool) 0.7428  [35s]
+gbdt {'lr': 0.1, 'leaves': 15} CV Hit@10 (pool) 0.8220  [163s]
+gbdt {'lr': 0.1, 'leaves': 63} CV Hit@10 (pool) 0.8210  [142s]
+gbdt {'lr': 0.05, 'leaves': 63} CV Hit@10 (pool) 0.8222  [191s]
+lr {"n": 44287, "hit1": 0.3936595389166121, "hit10": 0.7511459344728701, "ndcg10": 0.5711388827354483, "auc": 0.9602422445343932}
+gbdt {"n": 44287, "hit1": 0.4012464154266489, "hit10": 0.7701131257479622, "ndcg10": 0.5831239936059214, "auc": 0.9603737814549266}
+gbdt_no_history {"n": 44287, "hit1": 0.3237970510533565, "hit10": 0.7441687176823899, "ndcg10": 0.5298048861590885, "auc": 0.9602773771501356}
+gbdt_no_cf {"n": 44287, "hit1": 0.3913112199968388, "hit10": 0.6982861787883577, "ndcg10": 0.5476044719419555, "auc": 0.9597049190772913}
+gbdt_no_context {"n": 44287, "hit1": 0.37925350554338744, "hit10": 0.7711066452909432, "ndcg10": 0.5726675398336502, "auc": 0.9602434090520215}
+LR coefficients:
+ log_cnt        0.087
+watch_share    0.116
+rec_<1h       -0.022
+rec_1h-1d      0.063
+rec_1-2d       0.076
+rec_2-3d       0.069
+rec_3-7d       0.122
+rec_1-2w       0.130
+rec_>2w        0.178
+bpr            0.601
+jaccard        0.195
+markov         0.051
+log_viewers    0.375
+log_pop       -0.544
+log_age       -0.320
+dtype: float32
+mean |SHAP|:
+ log_pop            0.638
+jaccard            0.585
+log_viewers        0.323
+bpr                0.317
+markov             0.149
+log_age            0.098
+log_cnt            0.085
+watch_share        0.074
+log_hours_since    0.015
+is_new             0.010
+dtype: float64
