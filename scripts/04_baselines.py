@@ -21,7 +21,7 @@ from common import RES, SEED, PROC, rank_of_target, summarize_ranks
 from context import Context, history_features
 
 ctx = Context()
-bpr = {m: np.load(PROC / f"bpr_{m}.npz") for m in ("uniform", "live")}
+bpr = {m: dict(np.load(PROC / f"bpr_{m}.npz")) for m in ("uniform", "live")}   # read arrays once
 rng = np.random.default_rng(SEED)
 rows = []
 t0 = time.time()

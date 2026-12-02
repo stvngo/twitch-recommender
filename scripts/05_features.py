@@ -24,7 +24,7 @@ from context import Context, history_features
 TOPN = 50
 NEVER_HOURS = 43 * 24.0                      # "never watched" is treated as watched before the crawl
 ctx = Context()
-bpr = np.load(PROC / "bpr_live.npz")
+bpr = dict(np.load(PROC / "bpr_live.npz"))      # dict(): read arrays once (NpzFile re-reads per access)
 rng = np.random.default_rng(SEED)
 parts, pool_stats = [], []
 t0 = time.time()
@@ -47,6 +47,14 @@ for k, r in enumerate(ctx.q.itertuples()):
                                      top(f_jac, TOPN), top(f_mkv, TOPN)]))
     tpos = int(np.searchsorted(cand, r.target))
     in_pool = bool(np.isin(tpos, pool))
+    pool_size = len(pool)
+    # out-of-pool fallback: rank of the target among non-pool streamers by live viewers
+    fallback = -1
+    if not in_pool:
+        rest = np.setdiff1d(np.arange(len(cand)), pool)  # contains the target
+        rv, tv = viewers_prev[rest], viewers_prev[tpos]
+        ties = int(np.sum(rv == tv)) - 1
+        fallback = int(np.sum(rv > tv)) + int(rng.integers(0, ties + 1))
     if r.split == "val" and not in_pool:          # training queries always contain their positive
         pool = np.append(pool, tpos)
     hours = np.where(np.isnan(hf["hours_since"]), NEVER_HOURS, hf["hours_since"])[pool]
@@ -58,14 +66,7 @@ for k, r in enumerate(ctx.q.itertuples()):
         "log_viewers": np.log1p(viewers_prev[pool]), "log_pop": np.log1p(ctx.pop_train[cand[pool]]),
         "log_age": np.log1p(age[pool] / STEPS_PER_HOUR),
     }))
-    # for out-of-pool fallback: rank of the target among non-pool streamers by live viewers
-    rest = np.setdiff1d(np.arange(len(cand)), pool)
-    fallback = -1
-    if not in_pool:
-        rv, tv = viewers_prev[rest], viewers_prev[tpos]
-        ties = int(np.sum(rv == tv)) - 1                  # the target itself is in `rest`
-        fallback = int(np.sum(rv > tv)) + int(rng.integers(0, ties + 1))
-    pool_stats.append({"qid": r.qid, "split": r.split, "pool_size": len(pool) - (r.split == "val" and not in_pool),
+    pool_stats.append({"qid": r.qid, "split": r.split, "pool_size": pool_size,
                        "n_cands": len(cand), "target_in_pool": in_pool, "fallback_rank": fallback})
     if k % 10000 == 0:
         print(f"{k}/{len(ctx.q)}  {time.time()-t0:.0f}s", flush=True)
