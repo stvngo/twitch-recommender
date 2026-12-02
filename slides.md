@@ -312,7 +312,7 @@ Rewatches are easy, discovery is hard
 
 ![image:w:90%](visuals/results_rep_new.png)
 
-- 68% of test targets are rewatches; every personalized model finds them (Hit@10 ≈ 98%)
+- 68% of test targets are rewatches: history-based models put ~98% in the top-10 (BPR 78%, SASRec 82%)
 - The win is **ordering favorites**: Hit@1 on rewatches **57.6%** (trees) vs. 52.8% (rewatch count)
 - New streamers: ~1/3 reach the top-10 for every CF model; trees bet #1 on a favorite
 
@@ -335,7 +335,7 @@ Which feature groups matter?
 | none | 40.0% | 77.0% | 32.5% |
 | − user history | 25.9% (−14.1) | 67.6% | 37.7% |
 | − collab. filtering | 39.1% (−0.9) | 69.9% (−7.1) | **9.1%** |
-| − live context | 37.9% (−2.1) | 77.1% | 32.1% |
+| − live context | 37.9% (−2.2) | 77.1% | 32.1% |
 
 - History decides the **#1 pick**; CF fills the **rest of the top-10** with new streamers
 

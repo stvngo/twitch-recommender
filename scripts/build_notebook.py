@@ -495,7 +495,8 @@ for name, r in ranks.items():
 pd.DataFrame(rows).set_index("model")
 """)
 md(r"""
-68% of test targets are rewatches, and every personalized model puts them in the top 10 ≈98% of the time. **The gain is in
+68% of test targets are rewatches. Models that use the user's history (rewatch count, LR, trees) put ≈98% of them in the top 10;
+BPR (78%) and SASRec (82%) don't use the history directly and miss more. **Among history-based models, the gain is in
 ordering favorites:** among rewatches the trees' first pick is right 57.6% of the time vs. 52.8% for the rewatch count.
 For new streamers, every CF model gets about a third into the top 10, and the rerankers don't improve on that. They bet the top
 slot on a favorite (new-streamer Hit@1 3.3% vs. BPR's 7.5%), which is the right bet two thirds of the time.

@@ -202,8 +202,9 @@ live negatives has the best whole-list AUC; I'll come back to that. **[Notebook 
 
 ## 30 · Rewatches are easy, discovery is hard
 
-68% of test targets are rewatches, and every personalized model puts those in the top ten about 98% of
-the time. So the real win is *ordering* favorites: among rewatches, the trees pick the right one first
+68% of test targets are rewatches. Models that use the user's history put about 98% of them in the top
+ten; BPR and SASRec, which only see latent tastes or the sequence, manage about 80%. Among history-based
+models, the real win is *ordering* favorites: among rewatches, the trees pick the right one first
 57.6% of the time, versus 52.8% for rewatch count. For new streamers, every collaborative-filtering
 model gets about a third into the top ten, and the rankers don't beat that. They rationally spend the
 top slot on a favorite, because two thirds of the time that's the right bet. **[Notebook §4.3]**
