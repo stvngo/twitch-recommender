@@ -1,0 +1,13 @@
+# data (download instructions in README) and course materials
+data/
+class-slides/
+papers/
+instructions.pdf
+example_slides.md
+
+# environment / caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store

@@ -1,0 +1,21 @@
+{
+  "n_interactions": 3051733,
+  "n_users": 100000,
+  "n_streamers": 162625,
+  "full_streams_kept": 3224719,
+  "sample_streams_found_in_full": 1.0,
+  "target_live_in_full_crawl": 1.0,
+  "live_per_step_mean_test": 9608.56,
+  "queries": {
+    "val": 47146,
+    "test": 44287
+  },
+  "repeat_rate": {
+    "test": 0.6762029489466435,
+    "val": 0.653268569974123
+  },
+  "repeat16_rate": {
+    "test": 0.5508388466141305,
+    "val": 0.5272133372926653
+  }
+}

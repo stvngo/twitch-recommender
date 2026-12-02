@@ -1,0 +1,55 @@
+{
+  "basic": {
+    "users": 100000,
+    "streamers": 162625,
+    "interactions": 3051733,
+    "days": 42.7,
+    "watch_hours": 1598118,
+    "median_interactions_per_user": 16.0,
+    "median_session_minutes": 10.0,
+    "share_rewatch_interactions": 0.5067858164524879,
+    "density": 9.255391237509608e-05
+  },
+  "long_tail": {
+    "top1pct_share": 0.6139893047146796,
+    "top100_share": 0.24064058245159334,
+    "share_streamers_lt5_interactions": 0.7325380476556494
+  },
+  "availability": {
+    "live_full_mean": 10377.914118412491,
+    "live_full_min": 5626,
+    "live_full_max": 15346,
+    "peak_to_trough": 1.8994483850025463
+  },
+  "return_gap": {
+    "median_hours": 94.66666666666667,
+    "share_within_1h": 0.01170852762295109,
+    "share_within_1d": 0.17046533807218497,
+    "share_within_1w": 0.7023143152260359
+  },
+  "sampling_leak": {
+    "test_targets_only_user_in_sample": 0.3123264163298485,
+    "live_sample_mean_test": 732.836,
+    "live_full_mean_test": 9608.56
+  },
+  "favorites": {
+    "by_recency": {
+      "<1h": 0.0617,
+      "1h\u20131d": 0.2023,
+      "1\u20132d": 0.2321,
+      "2\u20133d": 0.2303,
+      "3\u20137d": 0.1975,
+      "1\u20132w": 0.1325,
+      ">2w": 0.0719
+    },
+    "by_count": {
+      "1": 0.062,
+      "2": 0.1328,
+      "3\u20135": 0.2123,
+      "6\u201310": 0.305,
+      "11\u201320": 0.4098,
+      ">20": 0.5877
+    },
+    "live_past_streamers_per_query": 5.157910027487876
+  }
+}
